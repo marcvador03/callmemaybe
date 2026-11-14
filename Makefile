@@ -8,23 +8,23 @@ ARGS    =
 all: install lint
 
 install:
-    $(UV) sync
+	$(UV) sync
 
 run:
-    $(PYTHON) -m $(SRC) $(ARGS)
+	$(PYTHON) -m $(SRC) $(ARGS)
 
 debug:
-    $(PYTHON) -m pdb $(SRC)/__main__.py
+    PYTHONPATH=. $(PYTHON) -m pdb $(SRC)/__main__.py
 
 clean:
-    rm -rf __pycache__ .mypy_cache .pytest_cache .ruff_cache
-    find . -type d -name "__pycache__" -exec rm -rf {} +
+	rm -rf __pycache__ .mypy_cache .pytest_cache
+	find . -type d \( -name .venv -o -name .git \) -prune -o -type d -name __pycache__ -exec rm -rf {} +
 
 lint:
-    flake8 .
-    mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports \
-          --disallow-untyped-defs --check-untyped-defs
+	$(UV) run flake8 src/
+	$(UV) run mypy --warn-return-any --warn-unused-ignores --ignore-missing-imports \
+            --disallow-untyped-defs --check-untyped-defs src/
 
 lint-strict:
-    flake8 .
-    mypy . --strict
+	$(UV) run flake8 src/
+	$(UV) run mypy --strict src/
