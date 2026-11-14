@@ -3,6 +3,8 @@ name = "callmemaybe"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "accelerate>=1.15.0",
+    "llm-sdk",
     "numpy",
     "pydantic>=2",
 ]
@@ -13,3 +15,11 @@ dev = [
     "mypy",
     "pytest",
 ]
+
+[tool.uv.workspace]
+members = [
+    "llm_sdk",
+]
+
+[tool.uv.sources]
+llm-sdk = { workspace = true }
