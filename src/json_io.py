@@ -1,8 +1,24 @@
 import json
+import os
 
 
 class InputFileError(Exception):
     """Raised when an input file is missing or invalid."""
+
+
+def output_json(data: str, path: str) -> None:
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(data)
+    except PermissionError:
+        raise PermissionError(f"no write permission for {path}")
+    except FileNotFoundError:
+        raise FileNotFoundError(f"directory does not exist for {path}")
+    except OSError as e:
+        raise OSError(f"could not write {path}: {e}")
+    except TypeError as e:
+        raise TypeError(f"results contain non-serializable data: {e}")
 
 
 def import_json(path: str) -> list[dict]:

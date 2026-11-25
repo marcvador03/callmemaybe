@@ -1,7 +1,7 @@
 from llm_sdk import Small_LLM_Model
 from src.rules import Rules
 from src.prompt import prompt_question
-from src.inputs import import_json, InputFileError
+from src.json_io import import_json, output_json, InputFileError
 
 
 def main() -> None:
@@ -20,9 +20,9 @@ def main() -> None:
                 break
             x = x + 1
             ids.append(masked_id)
-        print(llm.decode(ids))
+        out: str = llm.decode(ids)
+        output_json(out, "data/output/function_calls.json")
+        #print(llm.decode(ids))
     except InputFileError as e:
         print(f"error: {e}")
         exit(1)
-
-    #fn = ['fn_name"', 'fn_weather"', 'fn_name_weather"', 'name"', 'fn_sum"']
