@@ -1,9 +1,20 @@
 from llm_sdk import Small_LLM_Model
 from src.rules import Rules
 from src.prompt import prompt_question
+from src.inputs import import_json, InputFileError
+
+
+def test() -> None:
+    import_json("data/input/functions_definition.json")
 
 
 def main() -> None:
+    try:
+        test()
+    except InputFileError as e:
+        print(f"error: {e}")
+        exit(1)    
+    exit(0)
     llm = Small_LLM_Model()
     fn = ['fn_name"', 'fn_weather"', 'fn_name_weather"', 'name"', 'fn_sum"']
     rules = Rules(llm)
