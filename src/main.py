@@ -1,6 +1,6 @@
 import sys
 from llm_sdk import Small_LLM_Model
-from src.rules import Rules
+from src.consdec import ConsDec
 from src.prompt import prompt_question
 from src.json_io import import_json, output_json, InputFileError
 
@@ -8,19 +8,19 @@ from src.json_io import import_json, output_json, InputFileError
 def main() -> None:
     try:
         llm = Small_LLM_Model()
-        rules = Rules(llm)
-        rules.fn = import_json("data/input/functions_definition.json")
-        for fn in rules.fn:
-            rules.add_name_rules(fn["name"])
+        cd = ConsDec(llm)
+        cd.fn = import_json("data/input/functions_definition.json")
+        for fn in cd.fn:
+            cd.add_name_cd(fn["name"])
         prompts = import_json("data/input/function_calling_tests.json")
         output: list[dict] = []
         for p in prompts:
-            prompt = prompt_question(rules.fn, p["prompt"])
+            prompt = prompt_question(cd.fn, p["prompt"])
             prompt_ids: list[int] = llm.encode(prompt).tolist()[0]
             x: int = 0
             answer_ids: list[int] = []
             while True:
-                masked_id: int = rules.get_id_logits(prompt_ids, x)
+                masked_id: int = cd.get_id_logits(prompt_ids, x)
                 if masked_id is None:
                     break
                 x = x + 1
