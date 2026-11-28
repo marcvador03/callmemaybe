@@ -8,7 +8,7 @@ class ConstrainedDecoding:
         self._seqs: list[list[int]] = []
         self.fn: list[dict] = []
 
-    def add_name_rules(self, fn_name: str) -> None:
+    def add_rule(self, fn_name: str) -> None:
         ids = self._llm.encode(fn_name).tolist()[0]
         self._seqs.append(ids)
 
