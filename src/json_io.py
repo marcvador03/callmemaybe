@@ -6,11 +6,11 @@ class InputFileError(Exception):
     """Raised when an input file is missing or invalid."""
 
 
-def output_json(data: str, path: str) -> None:
+def output_json(data: list[dict], path: str) -> None:
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(data)
+            json.dump(data, f, indent=4)
     except PermissionError:
         raise PermissionError(f"no write permission for {path}")
     except FileNotFoundError:
@@ -23,9 +23,15 @@ def output_json(data: str, path: str) -> None:
 
 def import_json(path: str) -> list[dict]:
     try:
+        filename = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        validate_fn_definition(data)
+        if filename == "functions_definition.json":
+            validate_json_input(data, ["name", "description", "parameters", "returns"])
+        elif filename == "function_calling_tests.json":
+            validate_json_input(data, ["prompt"])
+        else:
+            raise InputFileError(f"invalid json input filename: {filename}")
     except FileNotFoundError as e:
         raise InputFileError(f"input file not found: {path}") from e
     except json.JSONDecodeError as e:
@@ -33,8 +39,7 @@ def import_json(path: str) -> list[dict]:
     return data
 
 
-def validate_fn_definition(data: list[dict]):
-    template: list = ["name", "description", "parameters", "returns"]
+def validate_json_input(data: list[dict], template: list):
     for function in data:
         if list(function.keys()) != template:
             raise InputFileError(f"invalid JSON structure {list(function.keys())}")

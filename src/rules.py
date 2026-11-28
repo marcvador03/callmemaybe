@@ -9,7 +9,7 @@ class Rules:
         self.fn: list[dict] = []
 
     def add_name_rules(self, fn_name: str) -> None:
-        ids = self._llm.encode(fn_name + '"' + ',' + '}').tolist()[0]
+        ids = self._llm.encode(fn_name).tolist()[0]
         self._seqs.append(ids)
 
     def get_id_logits(self, ids: list[int], x: int) -> int | None:
