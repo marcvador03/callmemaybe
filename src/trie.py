@@ -1,21 +1,24 @@
-from llm_sdk import Small_LLM_Model
-
-
 class Trie:
 
-    def __init__(self, llm: Small_LLM_Model) -> None:
-        self._llm = llm
-        self._seqs: list[list[int]] = []
-        self.fn: list[dict] = []
-
-    def add(self, fn_name: str) -> None:
-        ids = self._llm.encode(fn_name).tolist()[0]
-        self._seqs.append(ids)
+    def __init__(self) -> None:
+        self._mask: list[list[int]] = []
+        
+    def add(self, tokens: str | list[str]) -> None:
+        """Add a legql token id to the mask of that tie"""
+        if isinstance(list[str]):
+            for token in tokens:
+                id = self._llm.encode(token).tolist()[0]
+                self._mask.append(id)
+        else:
+            id = self._llm.encode(tokens).tolist()[0]
+            self._mask.append(id)
 
     def children(self, emitted: list[int]) -> list[int] | None:
+        """Return the legal next tokens following list of emitted based \
+            on mask list, or None if mask list is exhausted """
         x = len(emitted)
-        mask: list[int] = [row[x] for row in self._seqs
-                           if len(row) > x and row[:x] == emitted]
-        if not mask:
+        legal: list[int] = [row[x] for row in self._mask
+                            if len(row) > x and row[:x] == emitted]
+        if not legal:
             return None
-        return mask
+        return legal
