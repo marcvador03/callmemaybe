@@ -2,7 +2,7 @@ import sys
 from llm_sdk import Small_LLM_Model
 from src.consdec import ConstrainedDecoding
 from src.prompt import prompt_question
-from src.json_io import import_json, output_json, InputFileError
+from src.json_io import import_json, write_output, InputFileError
 
 
 def main() -> None:
@@ -13,7 +13,7 @@ def main() -> None:
         for fn in cd.fn:
             cd.add_rule(fn["name"])
         prompts = import_json("data/input/function_calling_tests.json")
-        output: list[dict] = []
+        output: str = ""
         for p in prompts:
             prompt = prompt_question(cd.fn, p["prompt"])
             prompt_ids: list[int] = llm.encode(prompt).tolist()[0]
@@ -26,9 +26,9 @@ def main() -> None:
                 x = x + 1
                 prompt_ids.append(masked_id)
                 answer_ids.append(masked_id)
-            output.append({"prompt": p["prompt"], "name": llm.decode(answer_ids)})
+            output = output + '"prompt: "' + p["prompt"] + '\n"name: "' + llm.decode(answer_ids) + '\n '
         print(output)
-        output_json(output, "data/output/function_calls.json")
+        write_output(output, "data/output/function_calls.json")
     except InputFileError as e:
         print(f"error: {e}")
         sys.exit(1)

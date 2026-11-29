@@ -6,19 +6,15 @@ class InputFileError(Exception):
     """Raised when an input file is missing or invalid."""
 
 
-def output_json(data: list[dict], path: str) -> None:
+def write_output(text: str, path: str) -> None:
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=4)
-    except PermissionError:
-        raise PermissionError(f"no write permission for {path}")
-    except FileNotFoundError:
-        raise FileNotFoundError(f"directory does not exist for {path}")
+            f.write(text)
+    except PermissionError as e:
+        raise InputFileError(f"no write permission for {path}") from e
     except OSError as e:
-        raise OSError(f"could not write {path}: {e}")
-    except TypeError as e:
-        raise TypeError(f"results contain non-serializable data: {e}")
+        raise InputFileError(f"could not write {path}: {e}") from e
 
 
 def import_json(path: str) -> list[dict]:
