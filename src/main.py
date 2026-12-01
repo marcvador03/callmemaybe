@@ -1,7 +1,6 @@
 import sys
 from llm_sdk import Small_LLM_Model
 from src.state import State
-from src.prompt import prompt_question
 from src.io import import_json, write_output, InputFileError
 
 
