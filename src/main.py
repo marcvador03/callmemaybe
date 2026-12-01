@@ -16,8 +16,15 @@ def emit_tokens(llm: Small_LLM_Model, state: State,
                    if tid in mask]
         allowed.sort(key=lambda p: p[1], reverse=True)
         emitted.append(allowed[0][0])
-        context.append(allowed[0][0])    
+        context.append(allowed[0][0])
     return llm.decode(emitted)
+
+
+def get_parameters(fn: dict) -> list[dict]:
+    params: dict = {}
+    for name, d in fn["parameters"].items():
+        params[name] = d["type"]
+    print(params)
 
 
 def walk(fn: list[dict], p: dict) -> str:
@@ -26,8 +33,9 @@ def walk(fn: list[dict], p: dict) -> str:
     statePrompt = State()
     statePrompt.add(llm.encode('{"prompt": "' + p["prompt"] + '", ').tolist()[0])
     stateName = State()
-    for fn in fn:
-        stateName.add(llm.encode('"name": "' + fn["name"] + '", ').tolist()[0])
+    for f in fn:
+        stateName.add(llm.encode('"name": "' + f["name"] + '", ').tolist()[0])
+        get_parameters(f)
     stateParams = State()
     stateParams.add(llm.encode('"parameters": "xxx" }').tolist()[0])
     context: list[int] = llm.encode(prompt).tolist()[0]
@@ -38,11 +46,10 @@ def walk(fn: list[dict], p: dict) -> str:
     return result
 
 
-def prompt_question(fn: list[dict], q: str) -> str:
+def prompt_question(fn: list[dict], user_question: str) -> str:
     menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
     context = f'Available functions: \n{', \n'.join(menu)}\n\n'
-    #question = "Question: " + input("Your question:")
-    question = "Question: " + q
+    question = "Question: " + user_question
     prompt = context + question + '\n\nIdentify function name and create a json with prompt, name and parameters: "'
     return prompt
 
