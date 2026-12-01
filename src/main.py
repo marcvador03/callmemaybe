@@ -21,13 +21,13 @@ def emit_tokens(llm: Small_LLM_Model, state: State,
     return llm.decode(emitted)
 
 
-def walk(fn_names: list[dict], p: dict) -> str:
+def walk(fn: list[dict], p: dict) -> str:
     llm = Small_LLM_Model()
-    prompt = prompt_question(fn_names, p["prompt"])
+    prompt = prompt_question(fn, p["prompt"])
     statePrompt = State()
     statePrompt.add(llm.encode('{"prompt": "' + p["prompt"] + '", ').tolist()[0])
     stateName = State()
-    for fn in fn_names:
+    for fn in fn:
         stateName.add(llm.encode('"name": "' + fn["name"] + '", ').tolist()[0])
     stateParams = State()
     stateParams.add(llm.encode('"parameters": "xxx" }').tolist()[0])
@@ -39,13 +39,22 @@ def walk(fn_names: list[dict], p: dict) -> str:
     return result
 
 
+def prompt_question(fn: list[dict], q: str) -> str:
+    menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
+    context = f'Available functions: \n{', \n'.join(menu)}\n\n'
+    #question = "Question: " + input("Your question:")
+    question = "Question: " + q
+    prompt = context + question + '\n\nIdentify function name and create a json with prompt, name and parameters: "'
+    return prompt
+
+
 def main() -> None:
     try:
-        fn_names = import_json("data/input/functions_definition.json")
+        fn = import_json("data/input/functions_definition.json")
         prompts = import_json("data/input/function_calling_tests.json")
         result: str = "[\n"
         for p in prompts:
-            result += walk(fn_names, p) + '\n'
+            result += walk(fn, p) + '\n'
         result += "\n]"
         print(result)
         write_output(result, "data/output/function_calls.json")
