@@ -1,0 +1,15 @@
+class Trie:
+
+    def __init__(self) -> None:
+        self._trie: list[list[int]] = []
+        
+    def add(self, ids: int | list[int]) -> None:
+        self._trie.append(ids)
+
+    def allowed(self, emitted: list[int]) -> list[int] | None:
+        x = len(emitted)
+        legal: list[int] = [row[x] for row in self._trie
+                            if len(row) > x and row[:x] == emitted]
+        if not legal:
+            return None
+        return legal
