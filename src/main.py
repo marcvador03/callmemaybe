@@ -1,46 +1,9 @@
-import sys, re
-from llm_sdk import Small_LLM_Model
+import sys
+import re
 from src.trie import Trie
 from src.menu import Menu
 from src.io import import_json, write_output, InputFileError, escape
 from src.walk import Walk
-
-
-# def emit_tokens_trie(llm: Small_LLM_Model, state: Trie,
-#                      context: list[int]) -> list[int]:
-#     emitted: list[int] = []
-#     while True:
-#         logits = llm.get_logits_from_input_ids(context)
-#         mask = state.allowed(emitted)
-#         if mask is None:
-#             break
-#         allowed = [(tid, score) for tid, score in enumerate(logits)
-#                    if tid in mask]
-#         allowed.sort(key=lambda p: p[1], reverse=True)
-#         emitted.append(allowed[0][0])
-#         context.append(allowed[0][0])
-
-#     return llm.decode(emitted)
-
-
-# def emit_tokens_number(llm: Small_LLM_Model, digits: Digits,
-#                        context: list[int]) -> list[int]:
-#     emitted: list[int] = []
-#     while True:
-#         print(f"Context: {llm.decode(context)}:")
-#         logits = llm.get_logits_from_input_ids(context)
-#         mask = digits.allowed(emitted)
-#         if mask is None:
-#             break
-#         allowed = [(tid, score) for tid, score in enumerate(logits)
-#                    if tid in mask]
-#         allowed.sort(key=lambda p: p[1], reverse=True)        
-#         print(f"Picked: {llm.decode(allowed[0][0])}")
-#         emitted.append(allowed[0][0])
-#         context.append(allowed[0][0])
-#         if allowed[0][0] in digits.get_stoppers():
-#             break
-#     return llm.decode(emitted)
 
 
 def get_parameters(fn: list[dict], fn_name: str) -> dict | None:
@@ -105,7 +68,6 @@ def walk(fn: list[dict], p: dict) -> str:
                     else:
                         pstr.set_stoppers(walk.get_vids(['", ']))
                     walk.emit_tokens_menu(pstr)
-    #walk.add_to_output('}')
     return walk.get_result()
 
 
@@ -113,8 +75,9 @@ def prompt_question(fn: list[dict], user_question: str) -> str:
     menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
     context = f'Available functions: \n{', \n'.join(menu)}\n\n'
     question = "Question: " + user_question
-    helper =  '\n\nCreate a json containing the prompt, the function name '\
-              'and the parameters, where the parameters contain values extracted from the question.\n'
+    helper = '\n\nCreate a json containing the prompt, the function name '\
+             'and the parameters, where the parameters contain values '\
+             'extracted from the question.\n'
     prompt = context + question + helper
     return prompt
 
@@ -131,7 +94,6 @@ def main() -> None:
             else:
                 result += "}\n"
         result += "]"
-        print(result)
         write_output(result, "data/output/function_calls.json")
     except (InputFileError, RuntimeError) as e:
         print(f"error: {e}")
