@@ -60,7 +60,7 @@ def set_parameters_rule(parameters: dict) -> None:
 
 def walk(fn: list[dict], p: dict) -> str:
     walk = Walk(prompt_question(fn, p["prompt"]))
-    prompt_ids = walk.get_ids('{"prompt": "' + p["prompt"] + '", ')
+    prompt_ids = walk.get_ids('{"prompt": ' + escape(p["prompt"]) + ', ')
     maskPrompt = Trie(prompt_ids)
     maskName = Trie()
     for f in fn:
@@ -130,9 +130,9 @@ def main() -> None:
                 result += "},\n"
             else:
                 result += "}\n"
-
         result += "]"
-        write_output(escape(result), "data/output/function_calls.json")
+        print(result)
+        write_output(result, "data/output/function_calls.json")
     except (InputFileError, RuntimeError) as e:
         print(f"error: {e}")
         sys.exit(1)

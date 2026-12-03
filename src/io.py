@@ -9,7 +9,7 @@ class InputFileError(Exception):
 def write_output(text: str, path: str) -> None:
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w") as f:
             f.write(text)
     except PermissionError as e:
         raise InputFileError(f"no write permission for {path}") from e
@@ -48,3 +48,7 @@ def get_vocab_from_json(path: str) -> tuple[dict[str, int], dict[int, str]]:
     vocab: dict[str, int] = json.load(open(path))
     id_to_text = {tid: text for text, tid in vocab.items()}
     return vocab, id_to_text
+
+
+def escape(input: str) -> str:
+    return json.dumps(input)
