@@ -1,4 +1,4 @@
-import sys
+import sys, re
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.menu import Menu
@@ -73,35 +73,38 @@ def walk(fn: list[dict], p: dict) -> str:
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
     params = list(get_parameters(fn, fname).items())
-    print(fname)
     for i, (pname, ptype) in enumerate(params):
         stateParams.add(walk.get_ids(f'"{pname}": '))
         walk.emit_tokens_trie(stateParams)
         stateParams.clear()
         match ptype:
             case "number":
-                digits = Menu()
-                for c in '0123456789':
-                    seq = walk.get_vids(c)
-                    digits.set_items(seq[0])
-                digits.set_single(walk.get_vids('.'))
-                digits.set_starters(walk.get_vids('-'))
-                if i == len(params) - 1:
-                    digits.set_stoppers(walk.get_vids('}'))
-                else:
-                    digits.set_stoppers(walk.get_vids(','))
-                walk.emit_tokens_menu(digits)
+                nt = Trie()
+                stopper = '}' if i == len(params) - 1 else ', '
+                cands = [m.replace(' ', '')
+                         for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?', p["prompt"])]
+                if not cands:
+                    raise RuntimeError(f"no number in prompt for param {pname!r}")
+                j = i if i < len(cands) else len(cands) - 1
+                nt.add(walk.get_ids(cands[j] + stopper))
+                walk.emit_tokens_trie(nt)  
             case "string":
-                walk.add_to_output('"')
-                #walk.audit()
-                pstr = Menu()
-                pstr.set_items(walk.get_vids(p["prompt"]))
-                print(walk.get_vids(p["prompt"]))
-                if i == len(params) - 1:
-                    pstr.set_stoppers(walk.get_vids(['"}']))
+                quoted = re.findall(r"'([^']*)'", p["prompt"])
+                if quoted:
+                    st = Trie()
+                    stopper = '"}' if i == len(params) - 1 else '", '
+                    for s in quoted:
+                        st.add(walk.get_ids('"' + s + stopper))
+                    walk.emit_tokens_trie(st)
                 else:
-                    pstr.set_stoppers(walk.get_vids(['",']))
-                walk.emit_tokens_menu(pstr)
+                    walk.add_to_output('"')
+                    pstr = Menu()
+                    pstr.set_items(walk.get_vids(p["prompt"]))
+                    if i == len(params) - 1:
+                        pstr.set_stoppers(walk.get_vids(['"}']))
+                    else:
+                        pstr.set_stoppers(walk.get_vids(['", ']))
+                    walk.emit_tokens_menu(pstr)
     walk.add_to_output('}')
     return walk.get_result()
 

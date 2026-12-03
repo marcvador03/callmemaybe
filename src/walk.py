@@ -55,6 +55,20 @@ class Walk:
         self.result.extend(emitted)
         return self.llm.decode(emitted)
 
+    def emit_tokens_num(self, state: Trie) -> list[int]:
+        emitted: list[int] = []
+        while True:
+            logits = self.llm.get_logits_from_input_ids(self.context)
+            mask = state.allowed(emitted)
+            if mask is None:
+                break
+            allowed = [(tid, score) for tid, score in enumerate(logits)
+                       if tid in mask]
+            allowed.sort(key=lambda p: p[1], reverse=True)
+            self.context.append(allowed[0][0])
+        self.result.extend(emitted)
+        return self.llm.decode(emitted)
+
     def emit_tokens_menu(self, digits: Menu) -> str:
         emitted: list[int] = []
         for _ in range(200):
