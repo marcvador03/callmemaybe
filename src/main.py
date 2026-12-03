@@ -2,7 +2,7 @@ import sys, re
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.menu import Menu
-from src.io import import_json, write_output, InputFileError
+from src.io import import_json, write_output, InputFileError, escape
 from src.walk import Walk
 
 
@@ -105,7 +105,7 @@ def walk(fn: list[dict], p: dict) -> str:
                     else:
                         pstr.set_stoppers(walk.get_vids(['", ']))
                     walk.emit_tokens_menu(pstr)
-    walk.add_to_output('}')
+    #walk.add_to_output('}')
     return walk.get_result()
 
 
@@ -124,11 +124,15 @@ def main() -> None:
         fn = import_json("data/input/functions_definition.json")
         prompts = import_json("data/input/function_calling_tests.json")
         result: str = "[\n"
-        for p in prompts:
-            result += walk(fn, p) + '\n'
+        for i, p in enumerate(prompts):
+            result += walk(fn, p)
+            if i < len(prompts) - 1:
+                result += "},\n"
+            else:
+                result += "}\n"
+
         result += "]"
-        print(result)
-        write_output(result, "data/output/function_calls.json")
+        write_output(escape(result), "data/output/function_calls.json")
     except (InputFileError, RuntimeError) as e:
         print(f"error: {e}")
         sys.exit(1)
