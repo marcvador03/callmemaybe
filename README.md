@@ -143,11 +143,14 @@ The third example shows the guarantee at work: the prompt contains double quotes
 ## Resources
 
 - 42 school subject PDF: Call Me Maybe (AI branch)
-- JSON specification (ECMA-404)
-- Geng, Malik et al., "Efficient Guided Generation for Large Language Models with Finite State Machines" (constrained decoding with FSMs)
-- outlines guided generation documentation and blog (grammar-constrained sampling)
-- llama.cpp GBNF grammar guide (practical constrained decoding)
+- [JSON specification, ECMA-404](https://ecma-international.org/publications-and-standards/standards/ecma-404/)
+- [Brandon T. Willard and Rémi Louf, "Efficient Guided Generation for Large Language Models" (arXiv:2307.09702)](https://arxiv.org/abs/2307.09702): the original paper on FSM-based logit masking; its authors went on to create Outlines
+- [Outlines documentation](https://outlines-dev.github.io/outlines/): grammar-constrained sampling in a production library
+- [llama.cpp GBNF grammars](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md): constrained decoding in a production inference engine
 
 ### How AI was used
 
 AI assistants were used as a learning and debugging partner throughout: explaining tokenizer and logit concepts, diagnosing failure patterns from output samples, and stress-testing design decisions. All code was written by the author; the assistant never produced project code. Per-run outputs shown in this README come from the actual program.
+
+*This project has been created as part of the 42 curriculum by mfleury.*  
+*This is NOT a vibe-coded project: I used LLMs to understand concepts or as glorified search, and to generate the initial draft of this README, later revised by me.*
