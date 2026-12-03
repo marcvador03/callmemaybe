@@ -8,6 +8,9 @@ class Trie:
     def add(self, ids: int | list[int]) -> None:
         self._trie.append(ids)
 
+    def clear(self) -> None:
+        self._trie.clear()
+
     def allowed(self, emitted: list[int]) -> list[int] | None:
         x = len(emitted)
         legal: list[int] = [row[x] for row in self._trie

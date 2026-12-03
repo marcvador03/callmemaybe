@@ -23,7 +23,8 @@ def import_json(path: str) -> list[dict]:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         if filename == "functions_definition.json":
-            validate_json_input(data, ["name", "description", "parameters", "returns"])
+            validate_json_input(data, ["name", "description",
+                                       "parameters", "returns"])
         elif filename == "function_calling_tests.json":
             validate_json_input(data, ["prompt"])
         else:
@@ -31,11 +32,19 @@ def import_json(path: str) -> list[dict]:
     except FileNotFoundError as e:
         raise InputFileError(f"input file not found: {path}") from e
     except json.JSONDecodeError as e:
-        raise InputFileError(f"invalid JSON in {path} at line {e.lineno}: {e.msg}") from e
+        raise InputFileError(f"invalid JSON in {path} at line {e.lineno}: \
+                             {e.msg}") from e
     return data
 
 
 def validate_json_input(data: list[dict], template: list):
     for function in data:
         if list(function.keys()) != template:
-            raise InputFileError(f"invalid JSON structure {list(function.keys())}")
+            raise InputFileError(
+                f"invalid JSON structure {list(function.keys())}")
+
+
+def get_digit_vocab(path: str) -> list:
+    vocab = json.load(open(path))
+    digit_ids = sorted(tid for text, tid in vocab.items() if text.isdigit())
+    return digit_ids
