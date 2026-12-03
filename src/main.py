@@ -73,6 +73,7 @@ def walk(fn: list[dict], p: dict) -> str:
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
     params = list(get_parameters(fn, fname).items())
+    print(fname)
     for i, (pname, ptype) in enumerate(params):
         stateParams.add(walk.get_ids(f'"{pname}": '))
         walk.emit_tokens_trie(stateParams)
@@ -97,9 +98,9 @@ def walk(fn: list[dict], p: dict) -> str:
                 pstr.set_items(walk.get_vids(p["prompt"]))
                 print(walk.get_vids(p["prompt"]))
                 if i == len(params) - 1:
-                    pstr.set_stoppers(walk.get_vids('"}'))
+                    pstr.set_stoppers(walk.get_vids(['"}']))
                 else:
-                    pstr.set_stoppers(walk.get_vids('",'))
+                    pstr.set_stoppers(walk.get_vids(['",']))
                 walk.emit_tokens_menu(pstr)
     walk.add_to_output('}')
     return walk.get_result()
@@ -125,6 +126,6 @@ def main() -> None:
         result += "]"
         print(result)
         write_output(result, "data/output/function_calls.json")
-    except InputFileError as e:
+    except (InputFileError, RuntimeError) as e:
         print(f"error: {e}")
         sys.exit(1)

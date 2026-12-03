@@ -19,12 +19,16 @@ class Walk:
         self.result += ids
         return ids
     
-    def get_ids(self,  text: str) -> list[int]:
-        out: list[int] = self.llm.encode(text).tolist()[0]
-        return out
+    def get_ids(self,  text: str | list[str]) -> list[int]:
+        if isinstance(text, list):
+            out: list[int] = []
+            for s in text:
+                out += self.llm.encode(s).tolist()[0]
+            return out
+        return self.llm.encode(text).tolist()[0]
 
-    def get_vids(self,  text: str) -> list[int]:
-        out: list[int] = self.llm.encode(text).tolist()[0]
+    def get_vids(self,  text: str | list[str]) -> list[int]:
+        out: list[int] = self.get_ids(text)
         for tid in out:
             text = self.id_to_text[tid]
             if text.startswith('Ġ'):
@@ -51,25 +55,29 @@ class Walk:
         self.result.extend(emitted)
         return self.llm.decode(emitted)
 
-    def emit_tokens_menu(self, digits: Menu) -> list[int]:
+    def emit_tokens_menu(self, digits: Menu) -> str:
         emitted: list[int] = []
-        first = True
-        while True:
+        for _ in range(200):
             logits = self.llm.get_logits_from_input_ids(self.context)
             mask = digits.allowed(emitted)
             if mask is None:
                 break
-            if first:
+            if not emitted:
                 mask = [t for t in mask
                         if not self.id_to_text.get(t, '').startswith('Ġ')]
             allowed = [(tid, score) for tid, score in enumerate(logits)
-                       if tid in mask]
+                    if tid in mask]
             allowed.sort(key=lambda p: p[1], reverse=True)
             emitted.append(allowed[0][0])
             self.context.append(allowed[0][0])
             if allowed[0][0] in digits.get_stoppers():
                 break
-            first = False
+        else:
+            raise RuntimeError(
+                f"menu walk never reached a stopper\n"
+                f"  emitted head: {self.llm.decode(emitted[:20])!r}\n"
+                f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"
+                f"  context tail: {self.llm.decode(self.context[-40:])!r}")
         self.result.extend(emitted)
         return self.llm.decode(emitted)
 
