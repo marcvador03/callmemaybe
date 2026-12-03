@@ -1,8 +1,10 @@
 class Trie:
 
-    def __init__(self) -> None:
+    def __init__(self, ids: list[int] | None = None) -> None:
         self._trie: list[list[int]] = []
-        
+        if ids is not None:
+            self.add(ids)
+
     def add(self, ids: int | list[int]) -> None:
         self._trie.append(ids)
 
