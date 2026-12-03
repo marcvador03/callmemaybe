@@ -1,23 +1,37 @@
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
-from src.digits import Digits
+from src.menu import Menu
+from src.io import get_vocab_from_json
 
 
 class Walk:
 
     def __init__(self, prompt: str) -> None:
         self.llm = Small_LLM_Model()
+        path: str = self.llm.get_path_to_vocab_file()
+        self.vocab, self.id_to_text = self.get_vocab(path)
         self.context: list[int] = self.get_ids(prompt)
-        #self.prompt_len = len(self.context)
         self.result: list[int] = []
 
-    def add_to_context(self, text: str) -> list[int]:
+    def add_to_output(self, text: str) -> list[int]:
         ids = self.get_ids(text)
-        self.context += ids
+        #self.context += ids
+        self.result += ids
         return ids
-
+    
     def get_ids(self,  text: str) -> list[int]:
-        return self.llm.encode(text).tolist()[0]
+        out: list[int] = self.llm.encode(text).tolist()[0]
+        return out
+
+    def get_vids(self,  text: str) -> list[int]:
+        out: list[int] = self.llm.encode(text).tolist()[0]
+        for tid in out:
+            text = self.id_to_text[tid]
+            if text.startswith('Ġ'):
+                bare = self.vocab.get(text[1:])
+                if bare is not None:
+                    out.append(bare)
+        return out
 
     def get_result(self) -> str:
         return self.llm.decode(self.result)
@@ -37,25 +51,37 @@ class Walk:
         self.result.extend(emitted)
         return self.llm.decode(emitted)
 
-    def emit_tokens_number(self, digits: Digits) -> list[int]:
+    def emit_tokens_menu(self, digits: Menu) -> list[int]:
         emitted: list[int] = []
+        first = True
         while True:
-            #print(f"Context: {self.llm.decode(self.context)}:")
             logits = self.llm.get_logits_from_input_ids(self.context)
             mask = digits.allowed(emitted)
             if mask is None:
                 break
+            if first:
+                mask = [t for t in mask
+                        if not self.id_to_text.get(t, '').startswith('Ġ')]
             allowed = [(tid, score) for tid, score in enumerate(logits)
                        if tid in mask]
-            allowed.sort(key=lambda p: p[1], reverse=True)        
-            #print(f"Picked: {self.llm.decode(allowed[0][0])}")
+            allowed.sort(key=lambda p: p[1], reverse=True)
             emitted.append(allowed[0][0])
             self.context.append(allowed[0][0])
             if allowed[0][0] in digits.get_stoppers():
                 break
+            first = False
         self.result.extend(emitted)
         return self.llm.decode(emitted)
+
+    def get_vocab(self, path: str) -> tuple[dict[str, int], dict[int, str]]:
+        return get_vocab_from_json(path)
 
     def audit(self) -> None:
         print(f"Context: {self.llm.decode(self.context)}")
         print(f"Result: {self.llm.decode(self.result)}")
+
+    def print_id(self, ids: list[int]) -> str:
+        s = self.llm.decode(ids)
+        print(s)
+
+

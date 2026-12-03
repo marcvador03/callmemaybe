@@ -1,7 +1,7 @@
 import sys
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
-from src.digits import Digits
+from src.menu import Menu
 from src.io import import_json, write_output, InputFileError
 from src.walk import Walk
 
@@ -60,7 +60,6 @@ def set_parameters_rule(parameters: dict) -> None:
 
 def walk(fn: list[dict], p: dict) -> str:
     walk = Walk(prompt_question(fn, p["prompt"]))
-   #prompt_ids = walk.add_to_context('{"prompt": "' + p["prompt"] + '", ')
     prompt_ids = walk.get_ids('{"prompt": "' + p["prompt"] + '", ')
     maskPrompt = Trie(prompt_ids)
     maskName = Trie()
@@ -69,7 +68,7 @@ def walk(fn: list[dict], p: dict) -> str:
         maskName.add(ids)
     walk.emit_tokens_trie(maskPrompt)
     fname = walk.emit_tokens_trie(maskName)
-    fname = fname.removeprefix('"name": "').removesuffix('", ')
+    fname = fname.split('"')[3]
     stateParams = Trie(walk.get_ids('"parameters": {'))
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
@@ -77,18 +76,32 @@ def walk(fn: list[dict], p: dict) -> str:
     for i, (pname, ptype) in enumerate(params):
         stateParams.add(walk.get_ids(f'"{pname}": '))
         walk.emit_tokens_trie(stateParams)
-        #walk.audit()
         stateParams.clear()
         match ptype:
             case "number":
-                digits = Digits()
+                digits = Menu()
                 for c in '0123456789':
-                    seq = walk.get_ids(c)
-                    digits.set_digits(seq[0])
-                digits.set_single(walk.get_ids('.'))
-                digits.set_starters(walk.get_ids('-'))
-                digits.set_stoppers(walk.get_ids(',}'))
-                print("Digit" + walk.emit_tokens_number(digits))
+                    seq = walk.get_vids(c)
+                    digits.set_items(seq[0])
+                digits.set_single(walk.get_vids('.'))
+                digits.set_starters(walk.get_vids('-'))
+                if i == len(params) - 1:
+                    digits.set_stoppers(walk.get_vids('}'))
+                else:
+                    digits.set_stoppers(walk.get_vids(','))
+                walk.emit_tokens_menu(digits)
+            case "string":
+                walk.add_to_output('"')
+                #walk.audit()
+                pstr = Menu()
+                pstr.set_items(walk.get_vids(p["prompt"]))
+                print(walk.get_vids(p["prompt"]))
+                if i == len(params) - 1:
+                    pstr.set_stoppers(walk.get_vids('"}'))
+                else:
+                    pstr.set_stoppers(walk.get_vids('",'))
+                walk.emit_tokens_menu(pstr)
+    walk.add_to_output('}')
     return walk.get_result()
 
 
@@ -96,7 +109,8 @@ def prompt_question(fn: list[dict], user_question: str) -> str:
     menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
     context = f'Available functions: \n{', \n'.join(menu)}\n\n'
     question = "Question: " + user_question
-    helper = '\n\nIdentify function name and create a json with prompt, name and parameters: "'
+    helper =  '\n\nCreate a json containing the prompt, the function name '\
+              'and the parameters, where the parameters contain values extracted from the question.\n'
     prompt = context + question + helper
     return prompt
 
@@ -108,7 +122,7 @@ def main() -> None:
         result: str = "[\n"
         for p in prompts:
             result += walk(fn, p) + '\n'
-        result += "\n}]"
+        result += "]"
         print(result)
         write_output(result, "data/output/function_calls.json")
     except InputFileError as e:

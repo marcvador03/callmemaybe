@@ -44,7 +44,7 @@ def validate_json_input(data: list[dict], template: list):
                 f"invalid JSON structure {list(function.keys())}")
 
 
-def get_digit_vocab(path: str) -> list:
-    vocab = json.load(open(path))
-    digit_ids = sorted(tid for text, tid in vocab.items() if text.isdigit())
-    return digit_ids
+def get_vocab_from_json(path: str) -> tuple[dict[str, int], dict[int, str]]:
+    vocab: dict[str, int] = json.load(open(path))
+    id_to_text = {tid: text for text, tid in vocab.items()}
+    return vocab, id_to_text
