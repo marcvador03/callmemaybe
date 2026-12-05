@@ -18,21 +18,20 @@ def prompt_question(fn: list[dict], user_question: str) -> str:
     return prompt
 
 
-def walk(fn: list[dict], p: dict) -> str:
-    walk = Walk(prompt_question(fn, p["prompt"]))
-    prompt_ids = walk.get_ids('{"prompt": ' + escape(p["prompt"]) + ', ')
-    maskPrompt = Trie(prompt_ids)
+def walk_fn_name(fn: list[dict]) -> str:
     maskName = Trie()
     for f in fn:
         ids = walk.get_ids('"name": "' + f["name"] + '", ')
         maskName.add(ids)
-    walk.emit_tokens_trie(maskPrompt)
     fname = walk.emit_tokens_trie(maskName)
-    fname = fname.split('"')[3]
+    return fname.split('"')[3]
+
+
+def walk_parameters(fn: list[dict], p: dict, selected_fn: str) -> None:
     stateParams = Trie(walk.get_ids('"parameters": {'))
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
-    params = list(get_parameters(fn, fname).items())
+    params = list(get_parameters(fn, selected_fn).items())
     for i, (pname, ptype) in enumerate(params):
         stateParams.add(walk.get_ids(f'"{pname}": '))
         walk.emit_tokens_trie(stateParams)
@@ -41,7 +40,16 @@ def walk(fn: list[dict], p: dict) -> str:
             case "number":
                 emit_number(params, p["prompt"], pname)
             case "string":
-                emit_string(params, p["prompt"], pname)   
+                emit_string(params, p["prompt"], pname)  
+
+
+def walk(fn: list[dict], p: dict) -> str:
+    walk = Walk(prompt_question(fn, p["prompt"]))
+    prompt_ids = walk.get_ids('{"prompt": ' + escape(p["prompt"]) + ', ')
+    maskPrompt = Trie(prompt_ids)
+    walk.emit_tokens_trie(maskPrompt)
+    selected_fn = walk_fn_name(fn)
+    walk_parameters(fn, p, selected_fn)
     return walk.get_result()
 
 
