@@ -4,21 +4,18 @@ from src.trie import Trie
 from src.menu import Menu
 from src.io import import_json, write_output, InputFileError, escape
 from src.walk import Walk
+from src.parameters import get_parameters, emit_number, emit_string
 
 
-def get_parameters(fn: list[dict], fn_name: str) -> dict | None:
-    params: dict = {}
-    for f in fn:
-        if f["name"] == fn_name:
-            for p, d in f["parameters"].items():
-                params[p] = d["type"]
-            return params
-    return None
-
-
-def set_parameters_rule(parameters: dict) -> None:
-    for p in parameters:
-        print(p)
+def prompt_question(fn: list[dict], user_question: str) -> str:
+    menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
+    context = f'Available functions: \n{', \n'.join(menu)}\n\n'
+    question = "Question: " + user_question
+    helper = '\n\nCreate a json containing the prompt, the function name '\
+             'and the parameters, where the parameters contain values '\
+             'extracted from the question.\n'
+    prompt = context + question + helper
+    return prompt
 
 
 def walk(fn: list[dict], p: dict) -> str:
@@ -42,44 +39,10 @@ def walk(fn: list[dict], p: dict) -> str:
         stateParams.clear()
         match ptype:
             case "number":
-                nt = Trie()
-                stopper = '}' if i == len(params) - 1 else ', '
-                cands = [m.replace(' ', '')
-                         for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?', p["prompt"])]
-                if not cands:
-                    raise RuntimeError(f"no number in prompt for param {pname!r}")
-                j = i if i < len(cands) else len(cands) - 1
-                nt.add(walk.get_ids(cands[j] + stopper))
-                walk.emit_tokens_trie(nt)  
+                emit_number(params, p["prompt"], pname)
             case "string":
-                quoted = re.findall(r"'([^']*)'", p["prompt"])
-                if quoted:
-                    st = Trie()
-                    stopper = '"}' if i == len(params) - 1 else '", '
-                    for s in quoted:
-                        st.add(walk.get_ids('"' + s + stopper))
-                    walk.emit_tokens_trie(st)
-                else:
-                    walk.add_to_output('"')
-                    pstr = Menu()
-                    pstr.set_items(walk.get_vids(p["prompt"]))
-                    if i == len(params) - 1:
-                        pstr.set_stoppers(walk.get_vids(['"}']))
-                    else:
-                        pstr.set_stoppers(walk.get_vids(['", ']))
-                    walk.emit_tokens_menu(pstr)
+                emit_string(params, p["prompt"], pname)   
     return walk.get_result()
-
-
-def prompt_question(fn: list[dict], user_question: str) -> str:
-    menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
-    context = f'Available functions: \n{', \n'.join(menu)}\n\n'
-    question = "Question: " + user_question
-    helper = '\n\nCreate a json containing the prompt, the function name '\
-             'and the parameters, where the parameters contain values '\
-             'extracted from the question.\n'
-    prompt = context + question + helper
-    return prompt
 
 
 def main() -> None:
