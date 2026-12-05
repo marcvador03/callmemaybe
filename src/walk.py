@@ -6,12 +6,15 @@ from src.io import get_vocab_from_json
 
 class Walk:
 
-    def __init__(self, prompt: str) -> None:
+    def __init__(self, context: str, user_prompt:str, fn: list[dict]) -> None:
         self.llm = Small_LLM_Model()
         path: str = self.llm.get_path_to_vocab_file()
         self.vocab, self.id_to_text = self.get_vocab(path)
-        self.context: list[int] = self.get_ids(prompt)
+        self.context: list[int] = self.get_ids(context)
         self.result: list[int] = []
+        self.user_prompt: str = user_prompt
+        self.fn: list[dict] = fn
+        self.params: list[tuple] = []
 
     def add_to_output(self, text: str) -> list[int]:
         ids = self.get_ids(text)

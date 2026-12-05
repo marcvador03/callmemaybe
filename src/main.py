@@ -1,7 +1,5 @@
 import sys
-import re
 from src.trie import Trie
-from src.menu import Menu
 from src.io import import_json, write_output, InputFileError, escape
 from src.walk import Walk
 from src.parameters import get_parameters, emit_number, emit_string
@@ -18,38 +16,40 @@ def prompt_question(fn: list[dict], user_question: str) -> str:
     return prompt
 
 
-def walk_fn_name(fn: list[dict]) -> str:
+def walk_fn_name(walk: Walk) -> str:
     maskName = Trie()
-    for f in fn:
+    for f in walk.fn:
         ids = walk.get_ids('"name": "' + f["name"] + '", ')
         maskName.add(ids)
     fname = walk.emit_tokens_trie(maskName)
     return fname.split('"')[3]
 
 
-def walk_parameters(fn: list[dict], p: dict, selected_fn: str) -> None:
+def walk_parameters(walk: Walk, selected_fn: str) -> None:
     stateParams = Trie(walk.get_ids('"parameters": {'))
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
-    params = list(get_parameters(fn, selected_fn).items())
-    for i, (pname, ptype) in enumerate(params):
+    n = len(walk.params)
+    walk.params = list(get_parameters(walk.fn, selected_fn).items())
+    for i, (pname, ptype) in enumerate(walk.params):
         stateParams.add(walk.get_ids(f'"{pname}": '))
         walk.emit_tokens_trie(stateParams)
         stateParams.clear()
+        is_last: bool = i == n - 1
         match ptype:
             case "number":
-                emit_number(params, p["prompt"], pname)
+                emit_number(walk, pname, i, is_last)
             case "string":
-                emit_string(params, p["prompt"], pname)  
+                emit_string(walk, pname, is_last)
 
 
 def walk(fn: list[dict], p: dict) -> str:
-    walk = Walk(prompt_question(fn, p["prompt"]))
-    prompt_ids = walk.get_ids('{"prompt": ' + escape(p["prompt"]) + ', ')
+    walk = Walk(prompt_question(fn, p["prompt"]), p["prompt"], fn)
+    prompt_ids = walk.get_ids('{"prompt": ' + escape(walk.user_prompt) + ', ')
     maskPrompt = Trie(prompt_ids)
     walk.emit_tokens_trie(maskPrompt)
-    selected_fn = walk_fn_name(fn)
-    walk_parameters(fn, p, selected_fn)
+    selected_fn = walk_fn_name(walk)
+    walk_parameters(walk, selected_fn)
     return walk.get_result()
 
 
