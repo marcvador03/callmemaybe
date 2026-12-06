@@ -1,6 +1,7 @@
 import sys
 import getopt
-from src.errors import AppError
+import signal
+from src.errors import AppError, signal_handler
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.io import import_json, write_output, escape
@@ -75,6 +76,9 @@ def fetch_args(args: list[str]) -> dict[str, str]:
 
 def main() -> None:
     try:
+        signal.signal(signal.SIGINT, signal_handler)
+        signal.signal(signal.SIGINT, signal_handler)
+        signal.signal(signal.SIGTERM, signal_handler)
         paths = fetch_args(sys.argv[1:])
         fn = import_json(paths["functions_definition"], "fn_def")
         prompts = import_json(paths["input"], "test_input")
@@ -87,6 +91,11 @@ def main() -> None:
                 result += "}\n"
         result += "]"
         write_output(result, paths["output"])
+    except KeyboardInterrupt:
+        print("\n\n\n############Signal received"
+              "quitting application#################\n\n",
+              file=sys.stderr, flush=True)
+        sys.exit(130)
     except AppError as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(1)
