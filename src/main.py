@@ -1,4 +1,5 @@
 import sys
+import getopt
 from src.trie import Trie
 from src.io import import_json, write_output, InputFileError, escape
 from src.walk import Walk
@@ -53,10 +54,27 @@ def walk(fn: list[dict], p: dict) -> str:
     return walk.get_result()
 
 
+def fetch_args(args: list[str]) -> dict[str, str]:
+    options: list[str] = ["functions_definition", "input", "output"]
+    paths: dict[str, str] = {
+        "functions_definition": "data/input/functions_definition.json",
+        "input": "data/input/function_calling_tests.json",
+        "output": "data/output/function_calls.json"
+    }
+    arguments, values = getopt.getopt(args, "", options)
+    for arg, val in arguments:
+        if arg not in options:
+            raise ValueError(f"unknown argument {arg}")
+        else:
+            paths[arg] = val
+    return paths
+
+
 def main() -> None:
     try:
-        fn = import_json("data/input/functions_definition.json")
-        prompts = import_json("data/input/function_calling_tests.json")
+        paths = fetch_args(sys.argv[1:])
+        fn = import_json(paths["functions_definition"])
+        prompts = import_json(paths["input"])
         result: str = "[\n"
         for i, p in enumerate(prompts):
             result += walk(fn, p)
@@ -65,7 +83,7 @@ def main() -> None:
             else:
                 result += "}\n"
         result += "]"
-        write_output(result, "data/output/function_calls.json")
+        write_output(result, paths["output"])
     except (InputFileError, RuntimeError) as e:
         print(f"error: {e}")
         sys.exit(1)
