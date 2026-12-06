@@ -1,13 +1,15 @@
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.menu import Menu
+from src.errors import AppError
 from src.io import get_vocab_from_json
 
 
 class Walk:
 
-    def __init__(self, context: str, user_prompt: str, fn: list[dict]) -> None:
-        self.llm = Small_LLM_Model()
+    def __init__(self, context: str, user_prompt: str, fn: list[dict],
+                 llm: Small_LLM_Model) -> None:
+        self.llm = llm
         path: str = self.llm.get_path_to_vocab_file()
         self.vocab, self.id_to_text = self.get_vocab(path)
         self.context: list[int] = self.get_ids(context)
@@ -87,10 +89,10 @@ class Walk:
             allowed.sort(key=lambda p: p[1], reverse=True)
             emitted.append(allowed[0][0])
             self.context.append(allowed[0][0])
-            if allowed[0][0] in digits.get_stoppers():
+            if allowed[0][0] in digits.stoppers:
                 break
         else:
-            raise RuntimeError(
+            raise AppError(
                 f"menu walk never reached a stopper\n"
                 f"  emitted head: {self.llm.decode(emitted[:20])!r}\n"
                 f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"

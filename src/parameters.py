@@ -1,18 +1,19 @@
 from src.trie import Trie
 from src.menu import Menu
 from src.walk import Walk
+from src.errors import AppError
 from src.io import escape
 import re
 
 
-def get_parameters(fn: list[dict], fn_name: str) -> dict:
+def get_parameters(fn: list[dict], fn_name: str) -> dict[str, str]:
     params: dict = {}
     for f in fn:
         if f["name"] == fn_name:
             for p, d in f["parameters"].items():
                 params[p] = d["type"]
             return params
-    raise ValueError(f"unknown function {fn_name!r}")
+    raise AppError(f"unknown function {fn_name!r}")
 
 
 def emit_number(walk: Walk, pname: str, pos: int, is_last: bool) -> None:
@@ -22,7 +23,7 @@ def emit_number(walk: Walk, pname: str, pos: int, is_last: bool) -> None:
              for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?',
                                  walk.user_prompt)]
     if not cands:
-        raise RuntimeError(f"no number in prompt for param {pname!r}")
+        raise AppError(f"no number in prompt for param {pname!r}")
     j = pos if pos < len(cands) else len(cands) - 1
     nt.add(walk.get_ids(cands[j] + stopper))
     walk.emit_tokens_trie(nt)

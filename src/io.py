@@ -1,47 +1,58 @@
 import json
 import os
-
-
-class InputFileError(Exception):
-    """Raised when an input file is missing or invalid."""
+import contextlib
+from src.errors import AppError
 
 
 def write_output(text: str, path: str) -> None:
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path, "w") as f:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             f.write(text)
+        os.replace(tmp, path)
     except PermissionError as e:
-        raise InputFileError(f"no write permission for {path}") from e
+        raise AppError(f"no write permission for {path}") from e
     except OSError as e:
-        raise InputFileError(f"could not write {path}: {e}") from e
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise AppError(f"could not write {path}: {e}") from e
 
 
-def import_json(path: str) -> list[dict]:
+def import_json(path: str, type: str) -> list[dict]:
     try:
         filename = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
             data: list[dict] = json.load(f)
-        if filename == "functions_definition.json":
+        if type == "fn_def":
             validate_json_input(data, ["name", "description",
                                        "parameters", "returns"])
-        elif filename == "function_calling_tests.json":
+        elif type == "test_input":
             validate_json_input(data, ["prompt"])
         else:
-            raise InputFileError(f"invalid json input filename: {filename}")
+            raise AppError(f"invalid json input filename: {filename}")
+        if not data:
+            raise AppError(f"{path}: file is empty")
     except FileNotFoundError as e:
-        raise InputFileError(f"input file not found: {path}") from e
+        raise AppError(f"input file not found: {path}") from e
     except json.JSONDecodeError as e:
-        raise InputFileError(f"invalid JSON in {path} at line {e.lineno}: \
+        raise AppError(f"invalid JSON in {path} at line {e.lineno}: \
                              {e.msg}") from e
+    except OSError as e:
+        raise AppError(f"cannot read {path}: {e.strerror}") from e
+    except UnicodeDecodeError as e:
+        raise AppError(f"file {path} is not valid UTF-8") from e
     return data
 
 
-def validate_json_input(data: list[dict], template: list) -> None:
-    for function in data:
-        if list(function.keys()) != template:
-            raise InputFileError(
-                f"invalid JSON structure {list(function.keys())}")
+def validate_json_input(data: list[dict], template: list[str]) -> None:
+    if not isinstance(data, list) \
+            or not all(isinstance(o, dict) for o in data):
+        raise AppError("expected a JSON array of objects")
+    for i, entry in enumerate(data):
+        missing = set(template) - entry.keys()
+        if missing:
+            raise AppError(f"entry {i}: missing keys {sorted(missing)}")
 
 
 def get_vocab_from_json(path: str) -> tuple[dict[str, int], dict[int, str]]:
@@ -50,5 +61,5 @@ def get_vocab_from_json(path: str) -> tuple[dict[str, int], dict[int, str]]:
     return vocab, id_to_text
 
 
-def escape(input: str) -> str:
-    return json.dumps(input)
+def escape(text: str) -> str:
+    return json.dumps(text)

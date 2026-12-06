@@ -1,3 +1,6 @@
+from src.errors import AppError
+
+
 class Trie:
 
     def __init__(self, ids: list[int] | None = None) -> None:
@@ -6,6 +9,8 @@ class Trie:
             self.add(ids)
 
     def add(self, ids: list[int]) -> None:
+        if not ids:
+            raise AppError("cannot add an empty list")
         self._trie.append(ids)
 
     def clear(self) -> None:

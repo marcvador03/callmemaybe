@@ -1,7 +1,9 @@
 import sys
 import getopt
+from src.errors import AppError
+from llm_sdk import Small_LLM_Model
 from src.trie import Trie
-from src.io import import_json, write_output, InputFileError, escape
+from src.io import import_json, write_output, escape
 from src.walk import Walk
 from src.parameters import get_parameters, emit_number, emit_string
 
@@ -45,36 +47,37 @@ def walk_parameters(walk: Walk, selected_fn: str) -> None:
 
 
 def walk(fn: list[dict], p: dict) -> str:
-    walk = Walk(prompt_question(fn, p["prompt"]), p["prompt"], fn)
-    prompt_ids = walk.get_ids('{"prompt": ' + escape(walk.user_prompt) + ', ')
+    llm = Small_LLM_Model()
+    w = Walk(prompt_question(fn, p["prompt"]), p["prompt"], fn, llm)
+    prompt_ids = w.get_ids('{"prompt": ' + escape(w.user_prompt) + ', ')
     maskPrompt = Trie(prompt_ids)
-    walk.emit_tokens_trie(maskPrompt)
-    selected_fn = walk_fn_name(walk)
-    walk_parameters(walk, selected_fn)
-    return walk.get_result()
+    w.emit_tokens_trie(maskPrompt)
+    selected_fn = walk_fn_name(w)
+    walk_parameters(w, selected_fn)
+    return w.get_result()
 
 
 def fetch_args(args: list[str]) -> dict[str, str]:
-    options: list[str] = ["functions_definition", "input", "output"]
+    options: list[str] = ["functions_definition=", "input=", "output="]
     paths: dict[str, str] = {
         "functions_definition": "data/input/functions_definition.json",
         "input": "data/input/function_calling_tests.json",
         "output": "data/output/function_calls.json"
     }
-    arguments, values = getopt.getopt(args, "", options)
+    try:
+        arguments, values = getopt.getopt(args, "", options)
+    except getopt.GetoptError as e:
+        raise AppError(f"usage: {e}") from e
     for arg, val in arguments:
-        if arg not in options:
-            raise ValueError(f"unknown argument {arg}")
-        else:
-            paths[arg] = val
+        paths[arg.lstrip('-')] = val
     return paths
 
 
 def main() -> None:
     try:
         paths = fetch_args(sys.argv[1:])
-        fn = import_json(paths["functions_definition"])
-        prompts = import_json(paths["input"])
+        fn = import_json(paths["functions_definition"], "fn_def")
+        prompts = import_json(paths["input"], "test_input")
         result: str = "[\n"
         for i, p in enumerate(prompts):
             result += walk(fn, p)
@@ -84,6 +87,9 @@ def main() -> None:
                 result += "}\n"
         result += "]"
         write_output(result, paths["output"])
-    except (InputFileError, RuntimeError) as e:
-        print(f"error: {e}")
+    except AppError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except Exception as e:
+        print(f"unexpected error: {e}", file=sys.stderr)
         sys.exit(1)
