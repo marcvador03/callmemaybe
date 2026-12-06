@@ -1,44 +1,44 @@
 from src.trie import Trie
 from src.menu import Menu
 from src.walk import Walk
+from src.io import escape
 import re
 
 
-def get_parameters(fn: list[dict], fn_name: str) -> dict | None:
+def get_parameters(fn: list[dict], fn_name: str) -> dict:
     params: dict = {}
     for f in fn:
         if f["name"] == fn_name:
             for p, d in f["parameters"].items():
                 params[p] = d["type"]
             return params
-    return None
+    raise ValueError(f"unknown function {fn_name!r}")
 
 
-def emit_number(walk: Walk, pname) -> None:
+def emit_number(walk: Walk, pname: str, pos: int, is_last: bool) -> None:
     nt = Trie()
-    stopper = '}' if i == len(walk.params) - 1 else ', '
+    stopper = '}' if is_last else ', '
     cands = [m.replace(' ', '')
-                for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?', walk.prompt)]
+             for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?',
+                                 walk.user_prompt)]
     if not cands:
         raise RuntimeError(f"no number in prompt for param {pname!r}")
-    j = i if i < len(cands) else len(cands) - 1
+    j = pos if pos < len(cands) else len(cands) - 1
     nt.add(walk.get_ids(cands[j] + stopper))
-    walk.emit_tokens_trie(nt)  
+    walk.emit_tokens_trie(nt)
 
-def emit_string(walk: Walk, pname: Any, ) -> None:
+
+def emit_string(walk: Walk, pname: str, is_last: bool) -> None:
+    stopper = '"}' if is_last else '", '
     quoted = re.findall(r"'([^']*)'", walk.user_prompt)
     if quoted:
         st = Trie()
-        stopper = '"}' if i == len(walk.params) - 1 else '", '
         for s in quoted:
-            st.add(walk.get_ids('"' + s + stopper))
+            st.add(walk.get_ids('"' + escape(s)[1:-1] + stopper))
         walk.emit_tokens_trie(st)
     else:
         walk.add_to_output('"')
         pstr = Menu()
         pstr.set_items(walk.get_vids(walk.user_prompt))
-        if i == len(walk.params) - 1:
-            pstr.set_stoppers(walk.get_vids(['"}']))
-        else:
-            pstr.set_stoppers(walk.get_vids(['", ']))
+        pstr.set_stoppers(walk.get_vids([stopper]))
         walk.emit_tokens_menu(pstr)

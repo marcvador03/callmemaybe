@@ -21,7 +21,7 @@ def import_json(path: str) -> list[dict]:
     try:
         filename = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+            data: list[dict] = json.load(f)
         if filename == "functions_definition.json":
             validate_json_input(data, ["name", "description",
                                        "parameters", "returns"])
@@ -37,7 +37,7 @@ def import_json(path: str) -> list[dict]:
     return data
 
 
-def validate_json_input(data: list[dict], template: list):
+def validate_json_input(data: list[dict], template: list) -> None:
     for function in data:
         if list(function.keys()) != template:
             raise InputFileError(

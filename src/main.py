@@ -21,7 +21,7 @@ def walk_fn_name(walk: Walk) -> str:
     for f in walk.fn:
         ids = walk.get_ids('"name": "' + f["name"] + '", ')
         maskName.add(ids)
-    fname = walk.emit_tokens_trie(maskName)
+    fname: str = walk.emit_tokens_trie(maskName)
     return fname.split('"')[3]
 
 

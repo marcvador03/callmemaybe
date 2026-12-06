@@ -6,7 +6,7 @@ from src.io import get_vocab_from_json
 
 class Walk:
 
-    def __init__(self, context: str, user_prompt:str, fn: list[dict]) -> None:
+    def __init__(self, context: str, user_prompt: str, fn: list[dict]) -> None:
         self.llm = Small_LLM_Model()
         path: str = self.llm.get_path_to_vocab_file()
         self.vocab, self.id_to_text = self.get_vocab(path)
@@ -18,17 +18,17 @@ class Walk:
 
     def add_to_output(self, text: str) -> list[int]:
         ids = self.get_ids(text)
-        #self.context += ids
         self.result += ids
         return ids
-    
+
     def get_ids(self,  text: str | list[str]) -> list[int]:
         if isinstance(text, list):
             out: list[int] = []
             for s in text:
                 out += self.llm.encode(s).tolist()[0]
             return out
-        return self.llm.encode(text).tolist()[0]
+        ids: list[int] = self.llm.encode(text).tolist()[0]
+        return ids
 
     def get_vids(self,  text: str | list[str]) -> list[int]:
         out: list[int] = self.get_ids(text)
@@ -41,9 +41,9 @@ class Walk:
         return out
 
     def get_result(self) -> str:
-        return self.llm.decode(self.result)
+        return str(self.llm.decode(self.result))
 
-    def emit_tokens_trie(self, state: Trie) -> list[int]:
+    def emit_tokens_trie(self, state: Trie) -> str:
         emitted: list[int] = []
         while True:
             logits = self.llm.get_logits_from_input_ids(self.context)
@@ -56,9 +56,9 @@ class Walk:
             emitted.append(allowed[0][0])
             self.context.append(allowed[0][0])
         self.result.extend(emitted)
-        return self.llm.decode(emitted)
+        return str(self.llm.decode(emitted))
 
-    def emit_tokens_num(self, state: Trie) -> list[int]:
+    def emit_tokens_num(self, state: Trie) -> str:
         emitted: list[int] = []
         while True:
             logits = self.llm.get_logits_from_input_ids(self.context)
@@ -70,7 +70,7 @@ class Walk:
             allowed.sort(key=lambda p: p[1], reverse=True)
             self.context.append(allowed[0][0])
         self.result.extend(emitted)
-        return self.llm.decode(emitted)
+        return str(self.llm.decode(emitted))
 
     def emit_tokens_menu(self, digits: Menu) -> str:
         emitted: list[int] = []
@@ -83,7 +83,7 @@ class Walk:
                 mask = [t for t in mask
                         if not self.id_to_text.get(t, '').startswith('Ġ')]
             allowed = [(tid, score) for tid, score in enumerate(logits)
-                    if tid in mask]
+                       if tid in mask]
             allowed.sort(key=lambda p: p[1], reverse=True)
             emitted.append(allowed[0][0])
             self.context.append(allowed[0][0])
@@ -96,7 +96,7 @@ class Walk:
                 f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"
                 f"  context tail: {self.llm.decode(self.context[-40:])!r}")
         self.result.extend(emitted)
-        return self.llm.decode(emitted)
+        return str(self.llm.decode(emitted))
 
     def get_vocab(self, path: str) -> tuple[dict[str, int], dict[int, str]]:
         return get_vocab_from_json(path)
@@ -106,7 +106,6 @@ class Walk:
         print(f"Result: {self.llm.decode(self.result)}")
 
     def print_id(self, ids: list[int]) -> str:
-        s = self.llm.decode(ids)
+        s: str = self.llm.decode(ids)
         print(s)
-
-
+        return s

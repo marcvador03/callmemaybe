@@ -5,7 +5,7 @@ class Trie:
         if ids is not None:
             self.add(ids)
 
-    def add(self, ids: int | list[int]) -> None:
+    def add(self, ids: list[int]) -> None:
         self._trie.append(ids)
 
     def clear(self) -> None:
