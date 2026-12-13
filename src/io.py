@@ -5,6 +5,8 @@ from src.errors import AppError
 
 
 def write_output(text: str, path: str) -> None:
+    """Atomically write text to path (tmp file then rename),creating
+    the parent directory, so a crash never leaves a half-written output."""
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         tmp = path + ".tmp"
@@ -19,11 +21,13 @@ def write_output(text: str, path: str) -> None:
         raise AppError(f"could not write {path}: {e}") from e
 
 
-def import_json(path: str, type: str) -> list[dict]:
+def import_json(path: str, type: str) -> list[dict[str, object]]:
+    """Load a JSON input file, validate its structure by type
+    ("fn_def" or "test_input"), and convert every failure into an AppError"""
     try:
         filename = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
-            data: list[dict] = json.load(f)
+            data: list[dict[str, object]] = json.load(f)
         if type == "fn_def":
             validate_json_input(data, ["name", "description",
                                        "parameters", "returns"])
@@ -45,7 +49,10 @@ def import_json(path: str, type: str) -> list[dict]:
     return data
 
 
-def validate_json_input(data: list[dict], template: list[str]) -> None:
+def validate_json_input(data: list[dict[str, object]],
+                        template: list[str]) -> None:
+    """Check that data is a list of dicts and every entry has the
+    template keys; raise AppError naming the first bad entry."""
     if not isinstance(data, list) \
             or not all(isinstance(o, dict) for o in data):
         raise AppError("expected a JSON array of objects")
@@ -56,10 +63,14 @@ def validate_json_input(data: list[dict], template: list[str]) -> None:
 
 
 def get_vocab_from_json(path: str) -> tuple[dict[str, int], dict[int, str]]:
+    """Load the vocabulary file and return the
+    text-to-id map plus its id-to-text inverse."""
     vocab: dict[str, int] = json.load(open(path))
     id_to_text = {tid: text for text, tid in vocab.items()}
     return vocab, id_to_text
 
 
 def escape(text: str) -> str:
+    """Serialize a string with the one JSON serializer
+    used in the pipeline (quotes included)."""
     return json.dumps(text)

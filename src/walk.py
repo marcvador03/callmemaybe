@@ -3,27 +3,34 @@ from src.trie import Trie
 from src.menu import Menu
 from src.errors import AppError
 from src.io import get_vocab_from_json
+from src.types import FnDef
 
 
 class Walk:
 
-    def __init__(self, context: str, user_prompt: str, fn: list[dict],
+    def __init__(self, context: str, user_prompt: str, fn: list[FnDef],
                  llm: Small_LLM_Model) -> None:
+        """Initialize the walk state: model, vocabulary, tokenized context,
+        empty result, and the function definitions."""
         self.llm = llm
         path: str = self.llm.get_path_to_vocab_file()
         self.vocab, self.id_to_text = self.get_vocab(path)
         self.context: list[int] = self.get_ids(context)
         self.result: list[int] = []
         self.user_prompt: str = user_prompt
-        self.fn: list[dict] = fn
-        self.params: list[tuple] = []
+        self.fn: list[FnDef] = fn
+        self.params: list[tuple[str, str]] = []
 
     def add_to_output(self, text: str) -> list[int]:
+        """Append the token ids of text directly to the result,
+        without consulting the model."""
         ids = self.get_ids(text)
         self.result += ids
         return ids
 
     def get_ids(self,  text: str | list[str]) -> list[int]:
+        """Encode a string or a list of strings
+        into a flat list of token ids."""
         if isinstance(text, list):
             out: list[int] = []
             for s in text:
@@ -33,6 +40,8 @@ class Walk:
         return ids
 
     def get_vids(self,  text: str | list[str]) -> list[int]:
+        """Return the token ids of text plus,
+        for every space-prefixed (Ġ) token, the id of its bare variant."""
         out: list[int] = self.get_ids(text)
         for tid in out:
             text = self.id_to_text[tid]
@@ -43,9 +52,13 @@ class Walk:
         return out
 
     def get_result(self) -> str:
+        """Decode the accumulated result ids back into text."""
         return str(self.llm.decode(self.result))
 
     def emit_tokens_trie(self, state: Trie) -> str:
+        """Emit tokens greedily, restricted at each step to the
+        trie's legal continuations, until no candidate matches;
+        extends both context and result."""
         emitted: list[int] = []
         while True:
             logits = self.llm.get_logits_from_input_ids(self.context)
@@ -61,6 +74,8 @@ class Walk:
         return str(self.llm.decode(emitted))
 
     def emit_tokens_num(self, state: Trie) -> str:
+        """Emit tokens restricted by the given trie
+        until no candidate matches."""
         emitted: list[int] = []
         while True:
             logits = self.llm.get_logits_from_input_ids(self.context)
@@ -75,6 +90,9 @@ class Walk:
         return str(self.llm.decode(emitted))
 
     def emit_tokens_menu(self, digits: Menu) -> str:
+        """Emit tokens from the menu's ballot
+        (items, starters, singles, stoppers) until a stopper is chosen,
+        with a 200-step cap that raises AppError."""
         emitted: list[int] = []
         for _ in range(200):
             logits = self.llm.get_logits_from_input_ids(self.context)
@@ -101,13 +119,16 @@ class Walk:
         return str(self.llm.decode(emitted))
 
     def get_vocab(self, path: str) -> tuple[dict[str, int], dict[int, str]]:
+        """Load the vocabulary file and return both mapping directions."""
         return get_vocab_from_json(path)
 
     def audit(self) -> None:
+        """Print the decoded context and result for debugging."""
         print(f"Context: {self.llm.decode(self.context)}")
         print(f"Result: {self.llm.decode(self.result)}")
 
     def print_id(self, ids: list[int]) -> str:
+        """Decode, print, and return the text for a list of token ids"""
         s: str = self.llm.decode(ids)
         print(s)
         return s

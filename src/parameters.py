@@ -3,11 +3,12 @@ from src.menu import Menu
 from src.walk import Walk
 from src.errors import AppError
 from src.io import escape
+from src.types import FnDef
 import re
 
 
-def get_parameters(fn: list[dict], fn_name: str) -> dict[str, str]:
-    params: dict = {}
+def get_parameters(fn: list[FnDef], fn_name: str) -> dict[str, str]:
+    params: dict[str, str] = {}
     for f in fn:
         if f["name"] == fn_name:
             for p, d in f["parameters"].items():

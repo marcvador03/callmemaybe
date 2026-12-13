@@ -1,14 +1,18 @@
 import sys
 import getopt
+from typing import cast
 from src.errors import AppError
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.io import import_json, write_output, escape
 from src.walk import Walk
 from src.parameters import get_parameters, emit_number, emit_string
+from src.types import FnDef, TestEntry
 
 
-def prompt_question(fn: list[dict], user_question: str) -> str:
+def prompt_question(fn: list[FnDef], user_question: str) -> str:
+    """Build the prompt sent to the model: the function menu,
+    the user question, and the JSON emission instructions."""
     menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
     context = f'Available functions: \n{', \n'.join(menu)}\n\n'
     question = "Question: " + user_question
@@ -20,6 +24,8 @@ def prompt_question(fn: list[dict], user_question: str) -> str:
 
 
 def walk_fn_name(walk: Walk) -> str:
+    """Emit the function name through a trie of allowed names
+    and return the name the model selected."""
     maskName = Trie()
     for f in walk.fn:
         ids = walk.get_ids('"name": "' + f["name"] + '", ')
@@ -29,6 +35,9 @@ def walk_fn_name(walk: Walk) -> str:
 
 
 def walk_parameters(walk: Walk, selected_fn: str) -> None:
+    """Emit the parameters block for the selected function:
+    each parameter name, then its value (number or string)
+    via the matching masked walk."""
     stateParams = Trie(walk.get_ids('"parameters": {'))
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
@@ -46,7 +55,9 @@ def walk_parameters(walk: Walk, selected_fn: str) -> None:
                 emit_string(walk, pname, is_last)
 
 
-def walk(fn: list[dict], p: dict) -> str:
+def walk(fn: list[FnDef], p: TestEntry) -> str:
+    """Run one prompt through the call-maybe machine
+    and return its JSON fragment."""
     llm = Small_LLM_Model()
     w = Walk(prompt_question(fn, p["prompt"]), p["prompt"], fn, llm)
     prompt_ids = w.get_ids('{"prompt": ' + escape(w.user_prompt) + ', ')
@@ -58,6 +69,8 @@ def walk(fn: list[dict], p: dict) -> str:
 
 
 def fetch_args(args: list[str]) -> dict[str, str]:
+    """Parse the long options --functions_definition, --input, --output
+    into a path map, falling back to the default paths."""
     options: list[str] = ["functions_definition=", "input=", "output="]
     paths: dict[str, str] = {
         "functions_definition": "data/input/functions_definition.json",
@@ -74,10 +87,13 @@ def fetch_args(args: list[str]) -> dict[str, str]:
 
 
 def main() -> None:
+    """Parse args, load inputs, walk each prompt, write the output"""
     try:
         paths = fetch_args(sys.argv[1:])
-        fn = import_json(paths["functions_definition"], "fn_def")
-        prompts = import_json(paths["input"], "test_input")
+        fn = cast(list[FnDef],
+                  import_json(paths["functions_definition"], "fn_def"))
+        prompts = cast(list[TestEntry],
+                       import_json(paths["input"], "test_input"))
         result: str = "[\n"
         for i, p in enumerate(prompts):
             result += walk(fn, p)
