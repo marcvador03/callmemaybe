@@ -1,7 +1,7 @@
 en.subject.pdf
 output/
 .vscode/
-tests/
+#tests/
 
 
 # ---> Python
