@@ -1,7 +1,9 @@
 import json
 import os
 import contextlib
+from pydantic import ValidationError
 from src.errors import AppError
+from src.types import FnDef, TestEntry
 
 
 def write_output(text: str, path: str) -> None:
@@ -28,13 +30,11 @@ def import_json(path: str, type: str) -> list[dict[str, object]]:
         filename = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
             data: list[dict[str, object]] = json.load(f)
-        if type == "fn_def":
-            validate_json_input(data, ["name", "description",
-                                       "parameters", "returns"])
-        elif type == "test_input":
-            validate_json_input(data, ["prompt"])
-        else:
+        if type not in ("fn_def", "test_input"):
             raise AppError(f"invalid json input filename: {filename}")
+        if not isinstance(data, list) \
+                or not all(isinstance(o, dict) for o in data):
+            raise AppError("expected a JSON array of objects")
         if not data:
             raise AppError(f"{path}: file is empty")
     except FileNotFoundError as e:
@@ -49,17 +49,32 @@ def import_json(path: str, type: str) -> list[dict[str, object]]:
     return data
 
 
-def validate_json_input(data: list[dict[str, object]],
-                        template: list[str]) -> None:
-    """Check that data is a list of dicts and every entry has the
-    template keys; raise AppError naming the first bad entry."""
-    if not isinstance(data, list) \
-            or not all(isinstance(o, dict) for o in data):
-        raise AppError("expected a JSON array of objects")
+def load_fn_defs(path: str) -> list[FnDef]:
+    """Load the functions definition file and validate
+        every function against the FnDef model."""
+    data = import_json(path, "fn_def")
+    fns: list[FnDef] = []
     for i, entry in enumerate(data):
-        missing = set(template) - entry.keys()
-        if missing:
-            raise AppError(f"entry {i}: missing keys {sorted(missing)}")
+        try:
+            fns.append(FnDef.model_validate(entry))
+        except ValidationError as e:
+            err = e.errors()[0]
+            raise AppError(f"entry {i}: {err['loc'][0]}: {err['msg']}") from e
+    return fns
+
+
+def load_test_entries(path: str) -> list[TestEntry]:
+    """Load the prompts file and validate
+        every entry against the TestEntry model."""
+    data = import_json(path, "test_input")
+    entries: list[TestEntry] = []
+    for i, entry in enumerate(data):
+        try:
+            entries.append(TestEntry.model_validate(entry))
+        except ValidationError as e:
+            err = e.errors()[0]
+            raise AppError(f"entry {i}: {err['loc'][0]}: {err['msg']}") from e
+    return entries
 
 
 def get_vocab_from_json(path: str) -> tuple[dict[str, int], dict[int, str]]:

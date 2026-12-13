@@ -1,10 +1,9 @@
 import sys
 import getopt
-from typing import cast
 from src.errors import AppError
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
-from src.io import import_json, write_output, escape
+from src.io import load_fn_defs, load_test_entries, write_output, escape
 from src.walk import Walk
 from src.parameters import get_parameters, emit_number, emit_string
 from src.types import FnDef, TestEntry
@@ -13,7 +12,7 @@ from src.types import FnDef, TestEntry
 def prompt_question(fn: list[FnDef], user_question: str) -> str:
     """Build the prompt sent to the model: the function menu,
     the user question, and the JSON emission instructions."""
-    menu: list[str] = [f'{f["name"]}: {f["description"]}' for f in fn]
+    menu: list[str] = [f'{f.name}: {f.description}' for f in fn]
     context = f'Available functions: \n{', \n'.join(menu)}\n\n'
     question = "Question: " + user_question
     helper = '\n\nCreate a json containing the prompt, the function name '\
@@ -28,7 +27,7 @@ def walk_fn_name(walk: Walk) -> str:
     and return the name the model selected."""
     maskName = Trie()
     for f in walk.fn:
-        ids = walk.get_ids('"name": "' + f["name"] + '", ')
+        ids = walk.get_ids('"name": "' + f.name + '", ')
         maskName.add(ids)
     fname: str = walk.emit_tokens_trie(maskName)
     return fname.split('"')[3]
@@ -59,7 +58,7 @@ def walk(fn: list[FnDef], p: TestEntry) -> str:
     """Run one prompt through the call-maybe machine
     and return its JSON fragment."""
     llm = Small_LLM_Model()
-    w = Walk(prompt_question(fn, p["prompt"]), p["prompt"], fn, llm)
+    w = Walk(prompt_question(fn, p.prompt), p.prompt, fn, llm)
     prompt_ids = w.get_ids('{"prompt": ' + escape(w.user_prompt) + ', ')
     maskPrompt = Trie(prompt_ids)
     w.emit_tokens_trie(maskPrompt)
@@ -90,10 +89,8 @@ def main() -> None:
     """Parse args, load inputs, walk each prompt, write the output"""
     try:
         paths = fetch_args(sys.argv[1:])
-        fn = cast(list[FnDef],
-                  import_json(paths["functions_definition"], "fn_def"))
-        prompts = cast(list[TestEntry],
-                       import_json(paths["input"], "test_input"))
+        fn = load_fn_defs(paths["functions_definition"])
+        prompts = load_test_entries(paths["input"])
         result: str = "[\n"
         for i, p in enumerate(prompts):
             result += walk(fn, p)

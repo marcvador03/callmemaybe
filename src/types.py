@@ -1,12 +1,12 @@
-from typing import TypedDict
+from pydantic import BaseModel
 
 
-class FnDef(TypedDict):
+class FnDef(BaseModel):
     name: str
     description: str
     parameters: dict[str, dict[str, str]]
-    returns: str
+    returns: dict[str, str]
 
 
-class TestEntry(TypedDict):
+class TestEntry(BaseModel):
     prompt: str

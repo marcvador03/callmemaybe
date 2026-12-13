@@ -10,8 +10,8 @@ import re
 def get_parameters(fn: list[FnDef], fn_name: str) -> dict[str, str]:
     params: dict[str, str] = {}
     for f in fn:
-        if f["name"] == fn_name:
-            for p, d in f["parameters"].items():
+        if f.name == fn_name:
+            for p, d in f.parameters.items():
                 params[p] = d["type"]
             return params
     raise AppError(f"unknown function {fn_name!r}")
