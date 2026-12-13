@@ -40,8 +40,8 @@ def walk_parameters(walk: Walk, selected_fn: str) -> None:
     stateParams = Trie(walk.get_ids('"parameters": {'))
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
-    n = len(walk.params)
     walk.params = list(get_parameters(walk.fn, selected_fn).items())
+    n = len(walk.params)
     for i, (pname, ptype) in enumerate(walk.params):
         stateParams.add(walk.get_ids(f'"{pname}": '))
         walk.emit_tokens_trie(stateParams)
