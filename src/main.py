@@ -54,10 +54,9 @@ def walk_parameters(walk: Walk, selected_fn: str) -> None:
                 emit_string(walk, pname, is_last)
 
 
-def walk(fn: list[FnDef], p: TestEntry) -> str:
+def walk(fn: list[FnDef], p: TestEntry, llm: Small_LLM_Model) -> str:
     """Run one prompt through the call-maybe machine
     and return its JSON fragment."""
-    llm = Small_LLM_Model()
     w = Walk(prompt_question(fn, p.prompt), p.prompt, fn, llm)
     prompt_ids = w.get_ids('{"prompt": ' + escape(w.user_prompt) + ', ')
     maskPrompt = Trie(prompt_ids)
@@ -92,8 +91,9 @@ def main() -> None:
         fn = load_fn_defs(paths["functions_definition"])
         prompts = load_test_entries(paths["input"])
         result: str = "[\n"
+        llm = Small_LLM_Model()
         for i, p in enumerate(prompts):
-            result += walk(fn, p)
+            result += walk(fn, p, llm)
             if i < len(prompts) - 1:
                 result += "},\n"
             else:
