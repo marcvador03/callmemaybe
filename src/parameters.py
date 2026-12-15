@@ -9,11 +9,12 @@ class ParameterEmitter:
 
     def __init__(self, walk: Walk) -> None:
         self.w = walk
-        both = re.findall(r'"([^"]*)"|\'([^\']*)\'', walk.user_prompt)
-        self.quotes: list[str] = [a if a is not None else b for a, b in both]
+        both_q = re.findall(r'"([^"]*)"|\'([^\']*)\'', walk.user_prompt)
+        self.quotes: list[str] = [a if a is not None else b for a, b in both_q]
         self.nums: list[str] = re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?',
                                           walk.user_prompt)
         unquoted = re.sub(r'"[^"]*"|\'[^\']*\'', '', walk.user_prompt)
+        unquoted = re.sub(r'  +', ' ', unquoted)
         self.full: list[int] = walk.get_vids(unquoted)
         self.pool: list[int] = list(self.full)
 
@@ -25,9 +26,11 @@ class ParameterEmitter:
         is_last: bool = i == len(self.w.params) - 1
         match ptype:
             case "number":
+                print("number parameter")
                 self.emit_number(is_last, i)
             case "string":
                 if self.quotes:
+                    print("string quoted")
                     emitted = self.emit_string_quotes(is_last)
                     used = next((s for s in self.quotes
                                  if escape(s) in emitted), "")
@@ -35,38 +38,35 @@ class ParameterEmitter:
                         self.quotes.remove(used)
                         # print("removed")
                 elif self.pool:
-                    self.emit_string_unquote(is_last)
+                    print("string")
+                    self.emit_string(is_last)
 
     def emit_number(self, is_last: bool, pos: int) -> None:
-        nt = Trie()
+        number = Trie()
         stopper = '}' if is_last else ', '
-        # cands = [m.replace(' ', '')
-        #        for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?',
-        #                           walk.user_prompt)]
-        # if not cands:
-        #    raise AppError(f"no number in prompt for param {pname!r}")
         j = pos if pos < len(self.nums) else len(self.nums) - 1
-        nt.add(self.w.get_ids(self.nums[j] + stopper))
-        self.w.emit_tokens_trie(nt)
+        number.add(self.w.get_ids(self.nums[j] + stopper))
+        self.w.emit_tokens_trie(number)
 
     def emit_string_quotes(self, is_last: bool) -> str:
         stopper = '"}' if is_last else '", '
-        # print("candidates: ")
         st = Trie()
         for s in self.quotes:
-            # print(s)
             st.add(self.w.get_ids('"' + escape(s)[1:-1] + stopper))
         return self.w.emit_tokens_trie(st)
 
-    def emit_string_unquote(self, is_last: bool) -> None:
+    def emit_string(self, is_last: bool) -> None:
         """Compose the value from unspent prompt tokens, then consume
         exactly what the model spent."""
         self.w.add_to_output('"')
         pstr = Menu()
         pstr.set_single(list(self.pool) or self.full)
         pstr.set_stoppers(self.w.get_vids(['"']))
+        # self.w.emit_tokens_menu(pstr)
         spent: list[int] = self.w.emit_tokens_menu(pstr)
+        print(f"Spent: {self.w.llm.decode(spent)}")
         for tid in spent:
             if tid in self.pool:
                 self.pool.remove(tid)
+                print(f"Removed: {self.w.llm.decode(tid)} : {tid}")
         self.w.add_to_output('}' if is_last else ', ')
