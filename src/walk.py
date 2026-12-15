@@ -1,7 +1,8 @@
+import numpy as np
+from typing import cast
 from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.menu import Menu
-from src.errors import AppError
 from src.io import get_vocab_from_json
 from src.types import FnDef
 
@@ -90,35 +91,54 @@ class Walk:
         self.result.extend(emitted)
         return str(self.llm.decode(emitted))
 
-    def emit_tokens_menu(self, digits: Menu) -> list[int]:
+    def logprobs(self, context: list[int]) -> np.ndarray:
+        """log-softmax over the logits for this context."""
+        x: np.ndarray = np.asarray(
+            self.llm.get_logits_from_input_ids(context))
+        shifted: np.ndarray = x - x.max()
+        z: float = float(np.exp(shifted).sum())
+        return cast(np.ndarray, shifted - np.log(z))
+
+    def emit_tokens_menu(self, digits: Menu, beam: int = 1) -> list[int]:
         """Emit tokens from the menu's ballot
         (items, starters, singles, stoppers) until a stopper is chosen,
         with a 200-step cap that raises AppError."""
-        emitted: list[int] = []
+        Hyp = tuple[list[int], list[int], float]
+        tests: list[Hyp] = [([], list(self.context), 0.0)]
+        finished: list[Hyp] = []
         for _ in range(500):
-            logits = self.llm.get_logits_from_input_ids(self.context)
-            mask = digits.allowed(emitted)
-            if mask is None:
+            if not tests:
                 break
-            if not emitted:
-                mask = [t for t in mask
-                        if not self.id_to_text.get(t, '').startswith('Ġ')]
-            allowed = [(tid, score) for tid, score in enumerate(logits)
-                       if tid in mask]
-            allowed.sort(key=lambda p: p[1], reverse=True)
-            emitted.append(allowed[0][0])
-            self.context.append(allowed[0][0])
-            if allowed[0][0] in digits.stoppers:
-                break
+            next_test: list[Hyp] = []
+            for emitted, context, score in tests:
+                logits = self.logprobs(context)
+                mask = digits.allowed(emitted)
+                # print(f"Mask: {mask}")
+                if mask is None:
+                    finished.append((emitted, context, score))
+                    continue
+                if not emitted:
+                    mask = [t for t in mask
+                            if not self.id_to_text.get(t, '').startswith('Ġ')]
+                ranked = sorted(mask, key=lambda t: (-logits[t], t))[:beam]
+                for t in ranked:
+                    s = logits[t]
+                    new = (emitted + [t], context + [t], score + s)
+                    if t in digits.stoppers:
+                        finished.append(new)
+                    else:
+                        next_test.append(new)
+            next_test.sort(key=lambda w: w[2], reverse=True)
+            tests = next_test[:beam]
         else:
-            stop: int = max(digits.stoppers, key=lambda t: logits[t])
-            emitted.append(stop)
-            self.context.append(stop)
-            # raise AppError(
-            #     f"menu walk never reached a stopper\n"
-            #     f"  emitted head: {self.llm.decode(emitted[:20])!r}\n"
-            #     f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"
-            #     f"  context tail: {self.llm.decode(self.context[-40:])!r}")
+            emitted, context, score = tests[0]
+            logits = self.logprobs(context)
+            stop = max(digits.stoppers, key=lambda t: logits[t])
+            finished.append((emitted + [stop], context + [stop],
+                             score + logits[stop]))
+        best = max(finished, key=lambda w: w[2])
+        emitted = best[0]
+        self.context.extend(emitted)
         self.result.extend(emitted)
         return emitted
 
