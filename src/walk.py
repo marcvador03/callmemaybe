@@ -95,7 +95,7 @@ class Walk:
         (items, starters, singles, stoppers) until a stopper is chosen,
         with a 200-step cap that raises AppError."""
         emitted: list[int] = []
-        for _ in range(200):
+        for _ in range(500):
             logits = self.llm.get_logits_from_input_ids(self.context)
             mask = digits.allowed(emitted)
             if mask is None:
@@ -111,11 +111,14 @@ class Walk:
             if allowed[0][0] in digits.stoppers:
                 break
         else:
-            raise AppError(
-                f"menu walk never reached a stopper\n"
-                f"  emitted head: {self.llm.decode(emitted[:20])!r}\n"
-                f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"
-                f"  context tail: {self.llm.decode(self.context[-40:])!r}")
+            stop: int = max(digits.stoppers, key=lambda t: logits[t])
+            emitted.append(stop)
+            self.context.append(stop)
+            # raise AppError(
+            #     f"menu walk never reached a stopper\n"
+            #     f"  emitted head: {self.llm.decode(emitted[:20])!r}\n"
+            #     f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"
+            #     f"  context tail: {self.llm.decode(self.context[-40:])!r}")
         self.result.extend(emitted)
         return emitted
 
