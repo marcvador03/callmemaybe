@@ -51,7 +51,6 @@ class Menu:
             if tid in remaining:
                 remaining.remove(tid)
         legal += remaining
-        print(f"Legal: {legal}")
         if not legal:
             raise AppError("menu has no legal tokens")
         return legal
