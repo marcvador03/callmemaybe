@@ -44,9 +44,13 @@ class Menu:
         legal = list(self._items)
         if not emitted:
             legal += self._starters
-        legal += [tid for tid in self._singles if tid not in emitted]
-        if any(tid in self._items for tid in emitted):
+        if any(tid in self._items or tid in self._singles for tid in emitted):
             legal += self.stoppers
+        remaining = list(self._singles)
+        for tid in emitted:
+            if tid in remaining:
+                remaining.remove(tid)
+        legal += remaining
         if not legal:
             raise AppError("menu has no legal tokens")
         return legal

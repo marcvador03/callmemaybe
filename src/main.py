@@ -5,14 +5,17 @@ from llm_sdk import Small_LLM_Model
 from src.trie import Trie
 from src.io import load_fn_defs, load_test_entries, write_output, escape
 from src.walk import Walk
-from src.parameters import get_parameters, emit_number, emit_string
+from src.parameters import ParameterEmitter
 from src.types import FnDef, TestEntry
 
 
 def prompt_question(fn: list[FnDef], user_question: str) -> str:
     """Build the prompt sent to the model: the function menu,
     the user question, and the JSON emission instructions."""
-    menu: list[str] = [f'{f.name}: {f.description}' for f in fn]
+    menu: list[str] = []
+    for f in fn:
+        params = ', '.join(f.parameters)
+        menu.append(f'{f.name}: {f.description} with parameters: {params}')
     context = f'Available functions: \n{', \n'.join(menu)}\n\n'
     question = "Question: " + user_question
     helper = '\n\nCreate a json containing the prompt, the function name '\
@@ -33,6 +36,16 @@ def walk_fn_name(walk: Walk) -> str:
     return fname.split('"')[3]
 
 
+def get_parameters(fn: list[FnDef], fn_name: str) -> dict[str, str]:
+    params: dict[str, str] = {}
+    for f in fn:
+        if f.name == fn_name:
+            for p, d in f.parameters.items():
+                params[p] = d["type"]
+            return params
+    raise AppError(f"unknown function {fn_name!r}")
+
+
 def walk_parameters(walk: Walk, selected_fn: str) -> None:
     """Emit the parameters block for the selected function:
     each parameter name, then its value (number or string)
@@ -41,17 +54,17 @@ def walk_parameters(walk: Walk, selected_fn: str) -> None:
     walk.emit_tokens_trie(stateParams)
     stateParams.clear()
     walk.params = list(get_parameters(walk.fn, selected_fn).items())
-    n = len(walk.params)
-    for i, (pname, ptype) in enumerate(walk.params):
-        stateParams.add(walk.get_ids(f'"{pname}": '))
-        walk.emit_tokens_trie(stateParams)
-        stateParams.clear()
-        is_last: bool = i == n - 1
-        match ptype:
-            case "number":
-                emit_number(walk, pname, i, is_last)
-            case "string":
-                emit_string(walk, pname, is_last)
+    # walk.nums = [m.replace(' ', '')
+    #              for m in re.findall(r'-?\d+(?:[ ]\d{3})*(?:\.\d+)?',
+    #                                  walk.user_prompt)]
+    # walk.both = re.findall(r'"([^"]*)"|\'([^\']*)\'', walk.user_prompt)
+    # walk.quotes = [a if a is not None else b for a, b in walk.both]
+    # walk.unquoted = re.sub(r'"[^"]*"|\'[^\']*\'', '', walk.user_prompt)
+    # walk.full = walk.get_vids(walk.unquoted)
+    # walk.pool = list(walk.full)
+    P = ParameterEmitter(walk)
+    for i in range(len(walk.params)):
+        P.emit_parameter(i)
 
 
 def walk(fn: list[FnDef], p: TestEntry, llm: Small_LLM_Model) -> str:

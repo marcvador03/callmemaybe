@@ -69,6 +69,7 @@ class Walk:
                        if tid in mask]
             allowed.sort(key=lambda p: p[1], reverse=True)
             emitted.append(allowed[0][0])
+            # print(f"emitted: {self.llm.decode(allowed[0][0])}")
             self.context.append(allowed[0][0])
         self.result.extend(emitted)
         return str(self.llm.decode(emitted))
@@ -89,7 +90,7 @@ class Walk:
         self.result.extend(emitted)
         return str(self.llm.decode(emitted))
 
-    def emit_tokens_menu(self, digits: Menu) -> str:
+    def emit_tokens_menu(self, digits: Menu) -> list[int]:
         """Emit tokens from the menu's ballot
         (items, starters, singles, stoppers) until a stopper is chosen,
         with a 200-step cap that raises AppError."""
@@ -116,16 +117,18 @@ class Walk:
                 f"  emitted tail: {self.llm.decode(emitted[-15:])!r}\n"
                 f"  context tail: {self.llm.decode(self.context[-40:])!r}")
         self.result.extend(emitted)
-        return str(self.llm.decode(emitted))
+        return emitted
 
     def get_vocab(self, path: str) -> tuple[dict[str, int], dict[int, str]]:
         """Load the vocabulary file and return both mapping directions."""
         return get_vocab_from_json(path)
 
-    def audit(self) -> None:
+    def audit(self,
+              trie: Trie | None = None,
+              menu: Menu | None = None) -> None:
         """Print the decoded context and result for debugging."""
-        print(f"Context: {self.llm.decode(self.context)}")
-        print(f"Result: {self.llm.decode(self.result)}")
+        print(f"Context: {self.llm.decode(self.context)}\n")
+        print(f"Result: {self.llm.decode(self.result)}\n")
 
     def print_id(self, ids: list[int]) -> str:
         """Decode, print, and return the text for a list of token ids"""

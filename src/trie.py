@@ -23,7 +23,7 @@ class Trie:
 
     def allowed(self, emitted: list[int]) -> list[int] | None:
         """Return the next-token ids of every row matching the emitted prefix,
-        or None when no row matches (the walk is done)."""
+        or None when no row matches"""
         x = len(emitted)
         legal: list[int] = [row[x] for row in self._trie
                             if len(row) > x and row[:x] == emitted]
